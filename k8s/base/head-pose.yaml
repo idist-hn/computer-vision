@@ -14,17 +14,28 @@ spec:
       labels:
         app: head-pose
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: regcred
       containers:
         - name: head-pose
-          image: registry.idist.dev/attention/head-pose:latest
+          image: registry.idist.dev/computer-vision.idist.dev/head-pose:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 8054
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "100m"
+              memory: "64Mi"
+              cpu: "25m"
             limits:
               memory: "256Mi"
               cpu: "250m"

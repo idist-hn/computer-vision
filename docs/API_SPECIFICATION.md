@@ -2,11 +2,11 @@
 
 ## 1. Tổng quan
 
-| Protocol | Port | Mục đích |
-|----------|------|----------|
-| REST API | 8080 | CRUD operations, authentication |
-| WebSocket | 8080 | Real-time video streaming, attention updates |
-| gRPC | 50051 | Internal communication (Gateway ↔ AI Service) |
+| Protocol  | Port  | Mục đích                                      |
+| --------- | ----- | --------------------------------------------- |
+| REST API  | 8080  | CRUD operations, authentication               |
+| WebSocket | 8080  | Real-time video streaming, attention updates  |
+| gRPC      | 50051 | Internal communication (Gateway ↔ AI Service) |
 
 ## 2. REST API Endpoints
 
@@ -139,45 +139,179 @@ Thêm participant vào meeting.
 
 ### 2.4 Analytics & Reports
 
-#### GET /api/v1/meetings/:id/analytics
-Lấy analytics real-time của meeting.
+#### GET /api/v1/analytics/meetings/:id/metrics
+Lấy attention metrics của meeting.
+
+**Query Parameters:**
+- `start`: ISO timestamp (optional)
+- `end`: ISO timestamp (optional)
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "time": "2024-01-15T09:00:00Z",
+    "meeting_id": "uuid",
+    "participant_id": "uuid",
+    "attention_score": 0.85,
+    "gaze_score": 0.90,
+    "head_pose_score": 0.80,
+    "eye_openness_score": 0.95,
+    "is_looking_away": false,
+    "is_drowsy": false
+  }
+]
+```
+
+#### GET /api/v1/analytics/meetings/:id/participants
+Lấy thống kê attention theo participant.
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "participant_id": "uuid",
+    "avg_attention": 0.82,
+    "min_attention": 0.45,
+    "max_attention": 0.98,
+    "total_samples": 150
+  }
+]
+```
+
+#### GET /api/v1/analytics/meetings/:id/alerts
+Lấy danh sách alerts của meeting.
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": "uuid",
+    "meeting_id": "uuid",
+    "participant_id": "uuid",
+    "alert_type": "not_attentive",
+    "severity": "warning",
+    "message": "Attention below threshold",
+    "duration_seconds": 15.5,
+    "created_at": "2024-01-15T09:15:00Z"
+  }
+]
+```
+
+#### GET /api/v1/analytics/meetings/:id/summary
+Lấy báo cáo tổng hợp meeting.
 
 **Response:** `200 OK`
 ```json
 {
+  "id": "uuid",
   "meeting_id": "uuid",
-  "duration_seconds": 1800,
+  "duration_minutes": 30,
   "participant_count": 8,
-  "avg_attention": 0.72,
-  "attention_timeline": [
-    {"time": "09:00", "score": 0.85},
-    {"time": "09:05", "score": 0.78}
-  ],
-  "participants": [
-    {
-      "id": "uuid",
-      "name": "John Doe",
-      "avg_attention": 0.82,
-      "alerts_count": 2
-    }
-  ]
+  "avg_attention_score": 0.72,
+  "min_attention_score": 0.35,
+  "max_attention_score": 0.95,
+  "total_alerts": 5,
+  "low_attention_segments": 3
 }
 ```
 
-#### GET /api/v1/meetings/:id/report
-Lấy báo cáo tổng hợp sau meeting.
-
 ### 2.5 Alerts
 
-#### GET /api/v1/meetings/:id/alerts
+#### GET /api/v1/analytics/meetings/:id/alerts
 Lấy danh sách alerts của meeting.
 
 **Query Parameters:**
 - `type`: filter by type (not_attentive, drowsy, looking_away)
 - `severity`: filter by severity (info, warning, critical)
 
-#### POST /api/v1/alerts/:id/acknowledge
-Acknowledge một alert.
+### 2.6 Video Analysis (Offline)
+
+Phân tích attention từ video file đã ghi sẵn.
+
+#### POST /api/v1/video-analysis/upload
+Upload video để phân tích attention offline.
+
+**Request:** `multipart/form-data`
+- `video`: Video file (MP4, WebM, AVI, MOV, MKV)
+
+**Response:** `201 Created`
+```json
+{
+  "id": "uuid",
+  "user_id": "uuid",
+  "filename": "meeting_recording.mp4",
+  "file_size": 52428800,
+  "status": "pending",
+  "progress": 0,
+  "created_at": "2024-01-15T10:30:00Z"
+}
+```
+
+#### GET /api/v1/video-analysis
+Lấy danh sách video analyses của user.
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": "uuid",
+    "filename": "meeting_recording.mp4",
+    "file_size": 52428800,
+    "duration": 1800,
+    "status": "completed",
+    "progress": 100,
+    "created_at": "2024-01-15T10:30:00Z"
+  }
+]
+```
+
+#### GET /api/v1/video-analysis/:id
+Lấy chi tiết và kết quả phân tích.
+
+**Response:** `200 OK`
+```json
+{
+  "id": "uuid",
+  "filename": "meeting_recording.mp4",
+  "status": "completed",
+  "duration": 1800,
+  "results": {
+    "avg_attention": 72.5,
+    "min_attention": 35.0,
+    "max_attention": 95.0,
+    "total_alerts": 5,
+    "analyzed_frames": 900,
+    "timeline": [
+      {"timestamp_ms": 0, "avg_attention": 85.0, "faces": 3},
+      {"timestamp_ms": 2000, "avg_attention": 78.0, "faces": 3}
+    ],
+    "alerts": [
+      {"type": "low_attention", "severity": "warning", "timestamp_ms": 120000}
+    ]
+  }
+}
+```
+
+#### DELETE /api/v1/video-analysis/:id
+Xóa video analysis.
+
+### 2.7 Recordings
+
+#### POST /api/v1/recordings/start
+Bắt đầu recording session mới.
+
+#### POST /api/v1/recordings/:id/chunk
+Append video chunk vào recording đang chạy.
+
+#### POST /api/v1/recordings/:id/complete
+Hoàn thành recording session.
+
+#### GET /api/v1/recordings
+Lấy danh sách recordings.
+
+#### GET /api/v1/recordings/:id/stream
+Stream video recording.
 
 ## 3. WebSocket API
 
@@ -279,12 +413,12 @@ ws://localhost:8080/ws/meeting/:meeting_id?token=JWT_TOKEN
 }
 ```
 
-| HTTP Code | Error Code | Mô tả |
-|-----------|------------|-------|
-| 400 | VALIDATION_ERROR | Request không hợp lệ |
-| 401 | UNAUTHORIZED | Chưa đăng nhập |
-| 403 | FORBIDDEN | Không có quyền |
-| 404 | NOT_FOUND | Resource không tồn tại |
-| 429 | RATE_LIMITED | Quá nhiều requests |
-| 500 | INTERNAL_ERROR | Lỗi server |
+| HTTP Code | Error Code       | Mô tả                  |
+| --------- | ---------------- | ---------------------- |
+| 400       | VALIDATION_ERROR | Request không hợp lệ   |
+| 401       | UNAUTHORIZED     | Chưa đăng nhập         |
+| 403       | FORBIDDEN        | Không có quyền         |
+| 404       | NOT_FOUND        | Resource không tồn tại |
+| 429       | RATE_LIMITED     | Quá nhiều requests     |
+| 500       | INTERNAL_ERROR   | Lỗi server             |
 

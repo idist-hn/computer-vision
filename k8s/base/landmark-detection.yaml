@@ -14,20 +14,31 @@ spec:
       labels:
         app: landmark-detection
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: regcred
       containers:
         - name: landmark-detection
-          image: registry.idist.dev/attention/landmark-detection:latest
+          image: registry.idist.dev/computer-vision.idist.dev/landmark-detection:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 8053
           resources:
             requests:
-              memory: "256Mi"
-              cpu: "250m"
+              memory: "128Mi"
+              cpu: "50m"
             limits:
               memory: "512Mi"
-              cpu: "500m"
+              cpu: "250m"
           livenessProbe:
             httpGet:
               path: /health

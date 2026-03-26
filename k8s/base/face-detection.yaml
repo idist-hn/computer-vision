@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: face-detection
-  namespace: attention-detection
+  namespace: computer-vision-idist-dev
   labels:
     app: face-detection
     component: ai-service
@@ -17,11 +17,22 @@ spec:
         app: face-detection
         component: ai-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: regcred
       containers:
         - name: face-detection
-          image: registry.idist.dev/attention/face-detection:latest
+          image: registry.idist.dev/computer-vision.idist.dev/face-detection:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 50052
               name: grpc
@@ -29,11 +40,11 @@ spec:
               name: http
           resources:
             requests:
-              memory: "512Mi"
-              cpu: "500m"
+              memory: "256Mi"
+              cpu: "50m"
             limits:
-              memory: "2Gi"
-              cpu: "2000m"
+              memory: "1Gi"
+              cpu: "500m"
           envFrom:
             - configMapRef:
                 name: attention-config
@@ -63,7 +74,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: face-detection
-  namespace: attention-detection
+  namespace: computer-vision-idist-dev
 spec:
   selector:
     app: face-detection

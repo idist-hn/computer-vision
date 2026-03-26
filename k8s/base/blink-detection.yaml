@@ -14,17 +14,28 @@ spec:
       labels:
         app: blink-detection
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: regcred
       containers:
         - name: blink-detection
-          image: registry.idist.dev/attention/blink-detection:latest
+          image: registry.idist.dev/computer-vision.idist.dev/blink-detection:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 8056
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "100m"
+              memory: "64Mi"
+              cpu: "25m"
             limits:
               memory: "256Mi"
               cpu: "250m"

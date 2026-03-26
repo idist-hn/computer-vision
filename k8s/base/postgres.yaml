@@ -15,9 +15,20 @@ spec:
       labels:
         app: postgres
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: timescale/timescaledb:latest-pg15
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 5432
           env:
@@ -33,16 +44,18 @@ spec:
                   key: postgres-password
             - name: POSTGRES_DB
               value: attention_db
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
           resources:
             requests:
-              memory: "256Mi"
-              cpu: "250m"
+              memory: "128Mi"
+              cpu: "50m"
             limits:
-              memory: "1Gi"
-              cpu: "1000m"
+              memory: "512Mi"
+              cpu: "500m"
           livenessProbe:
             exec:
               command:
@@ -63,7 +76,7 @@ spec:
     - metadata:
         name: postgres-data
       spec:
-        storageClassName: nfs-client
+        storageClassName: gold-storage-service
         accessModes: ["ReadWriteOnce"]
         resources:
           requests:
